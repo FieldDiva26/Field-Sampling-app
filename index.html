@@ -113,7 +113,32 @@
     </div>
     <div class="screen-footer">
       <button class="btn-secondary" onclick="showScreen('screen-sessions')">Save & Exit</button>
+      <button class="btn-secondary" onclick="openEditBagWeights()" style="font-size:13px;">⚖ Bag Wts</button>
       <button class="btn-primary" onclick="exportSession()">Export Excel</button>
+    </div>
+  </div>
+
+  <!-- SCREEN: Edit Bag Weights -->
+  <div id="screen-edit-bag-weights" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" onclick="backToSessionMenu()">← Back</button>
+      <h2>Edit Bag Weights</h2>
+    </div>
+    <div class="form-body" style="padding:20px 16px;gap:16px;display:flex;flex-direction:column;">
+      <p style="color:#666;font-size:14px;margin:0;">Update the tare (empty) bag weights for this session. Net weights in the export will recalculate automatically.</p>
+      <div class="field-group"><label>Ziplock Bag (g)</label>
+        <input type="number" inputmode="decimal" id="edit-bag-ziplock" placeholder="e.g. 5.5">
+      </div>
+      <div class="field-group"><label>Purple Bag (g)</label>
+        <input type="number" inputmode="decimal" id="edit-bag-purple" placeholder="e.g. 34.0">
+      </div>
+      <div class="field-group"><label>Brown Paper Bag (g)</label>
+        <input type="number" inputmode="decimal" id="edit-bag-brown" placeholder="e.g. 10.5">
+      </div>
+    </div>
+    <div class="screen-footer">
+      <button class="btn-secondary" onclick="backToSessionMenu()">Cancel</button>
+      <button class="btn-primary" onclick="saveEditBagWeights()">Save Weights</button>
     </div>
   </div>
 

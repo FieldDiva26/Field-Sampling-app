@@ -168,7 +168,8 @@ function initMap() {
 }
 
 function getDOY(dateStr) {
-  const d = new Date(dateStr);
+  const parts = dateStr.split('-');
+  const d = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
   return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
 }
 
@@ -436,6 +437,27 @@ function renderGroupProgressDots(keys, store, isRef) {
   return html;
 }
 
+function openEditBagWeights() {
+  if (!currentSession) return;
+  const bw = currentSession.bagWeights || {};
+  document.getElementById('edit-bag-ziplock').value = bw.ziplock || '';
+  document.getElementById('edit-bag-purple').value = bw.purple || '';
+  document.getElementById('edit-bag-brown').value = bw.brownPaper || '';
+  showScreen('screen-edit-bag-weights');
+}
+function saveEditBagWeights() {
+  if (!currentSession) return;
+  if (!currentSession.bagWeights) currentSession.bagWeights = {};
+  const z = parseFloat(document.getElementById('edit-bag-ziplock').value);
+  const p = parseFloat(document.getElementById('edit-bag-purple').value);
+  const b = parseFloat(document.getElementById('edit-bag-brown').value);
+  if (!isNaN(z)) currentSession.bagWeights.ziplock = z;
+  if (!isNaN(p)) currentSession.bagWeights.purple = p;
+  if (!isNaN(b)) currentSession.bagWeights.brownPaper = b;
+  saveCurrentSession();
+  backToSessionMenu();
+}
+
 function renderSessionMenu() {
   if (!currentSession) return;
   const isHarvest = currentSession.type === 'Harvest';
@@ -594,9 +616,10 @@ function openPlotEntry(key) {
   const gpsClass=data.gps_lat?' captured':'';
   const form=document.getElementById('field-entry-form');
   form.innerHTML=
-    '<div style="display:flex;gap:8px;margin-bottom:4px;">'+
+    '<div style="display:flex;gap:8px;margin-bottom:4px;align-items:center;">'+
     '<button class="toggle-btn active" id="tab-field" onclick="switchTab(\'field\')">Field</button>'+
-    '<button class="toggle-btn" id="tab-lab" onclick="switchTab(\'lab\')">Lab</button></div>'+
+    '<button class="toggle-btn" id="tab-lab" onclick="switchTab(\'lab\')">Lab</button>'+
+    '<span id="autosave-badge" style="margin-left:auto;font-size:12px;color:#2d6a2d;font-weight:600;opacity:0;transition:opacity 0.5s;">✓ Saved</span></div>'+
     '<div id="tab-content-field" style="display:flex;flex-direction:column;gap:14px;">'+
     '<div class="field-group"><label>GPS Location</label><div class="gps-row">'+
     '<span id="plot-gps-display" class="gps-value'+gpsClass+'">'+gpsDisplay+'</span>'+
@@ -612,50 +635,50 @@ function openPlotEntry(key) {
     [1,2,3,4,5].map(function(i){const n=i<5?'f-h'+(i+1):'f-l1';
       return '<div class="plant-input-wrap"><span>P'+i+'</span>'+
         '<input type="number" inputmode="decimal" id="f-h'+i+'" value="'+(data['h'+i]||'')+'"'+
-        ' oninput="calcAvg(\'f-h\',\'f-avg-height\')" onchange="autoAdvance(this,\''+n+'\')"></div>';}).join('')+
+        ' oninput="calcAvg(\'f-h\',\'f-avg-height\');autoSaveFieldEntry()" onchange="autoAdvance(this,\''+n+'\')"></div>';}).join('')+
     '</div><div class="avg-display" id="f-avg-height">Avg: '+(data.avg_height?data.avg_height+' in':'\u2014')+'</div></div>'+
     '<div class="form-section-title">LEAF COUNT \u2014 5 Plants</div>'+
     '<div class="field-group"><div class="plant-grid">'+
     [1,2,3,4,5].map(function(i){const n=i<5?'f-l'+(i+1):'f-notes';
       return '<div class="plant-input-wrap"><span>P'+i+'</span>'+
         '<input type="number" inputmode="numeric" id="f-l'+i+'" value="'+(data['l'+i]||'')+'"'+
-        ' oninput="calcAvg(\'f-l\',\'f-avg-leaves\')" onchange="autoAdvance(this,\''+n+'\')"></div>';}).join('')+
+        ' oninput="calcAvg(\'f-l\',\'f-avg-leaves\');autoSaveFieldEntry()" onchange="autoAdvance(this,\''+n+'\')"></div>';}).join('')+
     '</div><div class="avg-display" id="f-avg-leaves">Avg: '+(data.avg_leaves?data.avg_leaves+' leaves':'\u2014')+'</div></div>'+
     '<div class="field-group"><label>Notes</label>'+
-    '<textarea id="f-notes" placeholder="Flags, observations, issues...">'+(data.notes||'')+'</textarea></div></div>'+
+    '<textarea id="f-notes" placeholder="Flags, observations, issues..." oninput="autoSaveFieldEntry()">'+(data.notes||'')+'</textarea></div></div>'+
     '<div id="tab-content-lab" style="display:none;flex-direction:column;gap:14px;">'+
     '<div class="form-section-title">LEAF AREA METER CALIBRATION</div>'+
     '<div class="field-group"><label>Index Card Actual Area (cm\u00b2)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-cal-actual" value="'+(data.cal_actual||'')+'" placeholder="e.g. 90.32"></div>'+
+    '<input type="number" inputmode="decimal" id="lab-cal-actual" value="'+(data.cal_actual||'')+'" placeholder="e.g. 90.32" oninput="autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>LA Machine Reading for Card (cm\u00b2)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-cal-machine" value="'+(data.cal_machine||'')+'" placeholder="e.g. 91.50"></div>'+
+    '<input type="number" inputmode="decimal" id="lab-cal-machine" value="'+(data.cal_machine||'')+'" placeholder="e.g. 91.50" oninput="autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>Leaf Area (cm\u00b2)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-leaf-area" value="'+(data.leaf_area||'')+'" oninput="calcLAI()"></div>'+
+    '<input type="number" inputmode="decimal" id="lab-leaf-area" value="'+(data.leaf_area||'')+'" oninput="calcLAI();autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>Bag Weight (g)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-bag-weight" value="'+(data.bag_weight||'')+'" oninput="calcLAI()"></div>'+
+    '<input type="number" inputmode="decimal" id="lab-bag-weight" value="'+(data.bag_weight||'')+'" oninput="calcLAI();autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>Leaf Bag Count</label>'+
     '<input type="number" inputmode="numeric" id="lab-leaf-bag-count" value="'+(data.leaf_bag_count||1)+'" min="1" max="10" oninput="autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>Stem Bag Count</label>'+
     '<input type="number" inputmode="numeric" id="lab-stem-bag-count" value="'+(data.stem_bag_count||1)+'" min="1" max="10" oninput="autoSaveFieldEntry()"></div>'+
     '<div class="form-section-title">WET WEIGHTS (before bag subtraction)</div>'+
     '<div class="field-group"><label>Leaf Wet Weight (g)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-leaf-wet" value="'+(data.leaf_wet_raw||'')+'"></div>'+
+    '<input type="number" inputmode="decimal" id="lab-leaf-wet" oninput="autoSaveFieldEntry()" value="'+(data.leaf_wet_raw||'')+'"></div>'+
     '<div class="field-group"><label>Stem Wet Weight (g)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-stem-wet" value="'+(data.stem_wet_raw||'')+'"></div>'+
+    '<input type="number" inputmode="decimal" id="lab-stem-wet" oninput="autoSaveFieldEntry()" value="'+(data.stem_wet_raw||'')+'"></div>'+
     '<div class="form-section-title">DRY WEIGHTS (before bag subtraction)</div>'+
     '<div class="field-group"><label>Leaf Dry Weight (g)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-leaf-dry" value="'+(data.leaf_dry_raw||'')+'" oninput="calcLAI()"></div>'+
+    '<input type="number" inputmode="decimal" id="lab-leaf-dry" value="'+(data.leaf_dry_raw||'')+'" oninput="calcLAI();autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>Stem Dry Weight (g)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-stem-dry" value="'+(data.stem_dry_raw||'')+'" oninput="calcLAI()"></div>'+
+    '<input type="number" inputmode="decimal" id="lab-stem-dry" value="'+(data.stem_dry_raw||'')+'" oninput="calcLAI();autoSaveFieldEntry()"></div>'+
     '<div class="form-section-title">CALCULATED</div>'+
     '<div class="field-group"><label>LAI</label>'+
     '<div class="calc-field'+(data.lai?' has-value':'')+'" id="lab-lai">'+(data.lai?parseFloat(data.lai).toFixed(4):'\u2014')+'</div></div>'+
     '<div class="field-group"><label>Above Ground Dry Matter (g/m\u00b2)</label>'+
     '<div class="calc-field'+(data.agdm?' has-value':'')+'" id="lab-agdm">'+(data.agdm?parseFloat(data.agdm).toFixed(2)+' g/m\u00b2':'\u2014')+'</div></div>'+
     '<div class="field-group"><label>Lab Notes</label>'+
-    '<textarea id="lab-notes" placeholder="Any issues...">'+(data.lab_notes||'')+'</textarea></div></div>';
-  document.getElementById('f-count1').addEventListener('input',calcPlantsM2);
-  document.getElementById('f-count2').addEventListener('input',calcPlantsM2);
+    '<textarea id="lab-notes" placeholder="Any issues..." oninput="autoSaveFieldEntry()">'+(data.lab_notes||'')+'</textarea></div></div>';
+  document.getElementById('f-count1').addEventListener('input',function(){calcPlantsM2();autoSaveFieldEntry();});
+  document.getElementById('f-count2').addEventListener('input',function(){calcPlantsM2();autoSaveFieldEntry();});
   showScreen('screen-field-entry');
 }
 
@@ -676,6 +699,53 @@ function switchTab(tab) {
   document.getElementById('tab-lab').classList.toggle('active',tab==='lab');
 }
 
+function autoSaveFieldEntry() {
+  if(!currentSession||!currentPlotKey)return;
+  if(currentMode==='ref'||currentMode==='lys')return;
+  const gps_lat=currentPlotGPS.lat,gps_lng=currentPlotGPS.lng;
+  const c1=parseFloat(document.getElementById('f-count1')?document.getElementById('f-count1').value:'')||null;
+  const c2=parseFloat(document.getElementById('f-count2')?document.getElementById('f-count2').value:'')||null;
+  const pm2=(c1!==null&&c2!==null)?((c1+c2)/1.524):null;
+  const heights=[1,2,3,4,5].map(function(i){return parseFloat(document.getElementById('f-h'+i)?document.getElementById('f-h'+i).value:'')||null;});
+  const leaves=[1,2,3,4,5].map(function(i){return parseFloat(document.getElementById('f-l'+i)?document.getElementById('f-l'+i).value:'')||null;});
+  const validH=heights.filter(function(v){return v!==null;});
+  const validL=leaves.filter(function(v){return v!==null;});
+  const avgH=validH.length?(validH.reduce(function(a,b){return a+b;},0)/validH.length):null;
+  const avgL=validL.length?(validL.reduce(function(a,b){return a+b;},0)/validL.length):null;
+  const la=parseFloat(document.getElementById('lab-leaf-area')?document.getElementById('lab-leaf-area').value:'')||null;
+  const bagWt=parseFloat(document.getElementById('lab-bag-weight')?document.getElementById('lab-bag-weight').value:'')||0;
+  const leafBagCount=parseFloat(document.getElementById('lab-leaf-bag-count')?document.getElementById('lab-leaf-bag-count').value:'')||1;
+  const stemBagCount=parseFloat(document.getElementById('lab-stem-bag-count')?document.getElementById('lab-stem-bag-count').value:'')||1;
+  const leafBagTotal=bagWt*leafBagCount,stemBagTotal=bagWt*stemBagCount;
+  const lwr=parseFloat(document.getElementById('lab-leaf-wet')?document.getElementById('lab-leaf-wet').value:'')||null;
+  const swr=parseFloat(document.getElementById('lab-stem-wet')?document.getElementById('lab-stem-wet').value:'')||null;
+  const ldr=parseFloat(document.getElementById('lab-leaf-dry')?document.getElementById('lab-leaf-dry').value:'')||null;
+  const sdr=parseFloat(document.getElementById('lab-stem-dry')?document.getElementById('lab-stem-dry').value:'')||null;
+  const lai=la?la/15239.96:null;
+  const agdm=(ldr&&sdr)?(ldr-leafBagTotal)+(sdr-stemBagTotal):null;
+  if(!currentSession.plots[currentPlotKey])currentSession.plots[currentPlotKey]={};
+  Object.assign(currentSession.plots[currentPlotKey],{
+    gps_lat,gps_lng,count1:c1,count2:c2,plants_m2:pm2?pm2.toFixed(1):null,
+    h1:heights[0],h2:heights[1],h3:heights[2],h4:heights[3],h5:heights[4],
+    avg_height:avgH?avgH.toFixed(1):null,
+    l1:leaves[0],l2:leaves[1],l3:leaves[2],l4:leaves[3],l5:leaves[4],
+    avg_leaves:avgL?avgL.toFixed(1):null,
+    notes:document.getElementById('f-notes')?document.getElementById('f-notes').value:'',
+    field_saved:validH.length>0||c1!==null,
+    leaf_area:la,bag_weight:bagWt||null,leaf_bag_count:leafBagCount,stem_bag_count:stemBagCount,
+    cal_actual:parseFloat(document.getElementById('lab-cal-actual')?document.getElementById('lab-cal-actual').value:'')||null,
+    cal_machine:parseFloat(document.getElementById('lab-cal-machine')?document.getElementById('lab-cal-machine').value:'')||null,
+    leaf_wet_raw:lwr,stem_wet_raw:swr,leaf_dry_raw:ldr,stem_dry_raw:sdr,
+    leaf_wet:lwr!==null?lwr-leafBagTotal:null,stem_wet:swr!==null?swr-stemBagTotal:null,
+    leaf_dry:ldr!==null?ldr-leafBagTotal:null,stem_dry:sdr!==null?sdr-stemBagTotal:null,
+    lai,agdm,
+    lab_notes:document.getElementById('lab-notes')?document.getElementById('lab-notes').value:'',
+    lab_saved:la!==null||ldr!==null
+  });
+  saveCurrentSession();
+  const badge=document.getElementById('autosave-badge');
+  if(badge){badge.textContent='✓ Saved';badge.style.opacity='1';setTimeout(function(){badge.style.opacity='0';},1500);}
+}
 function saveFieldEntry() {
   if(currentMode==='ref'){saveRefEntry();return;}
   if(currentMode==='lys'){saveLysEntry();return;}
@@ -737,14 +807,14 @@ function openRefEntry(key,quadrant,row){
     [1,2,3,4,5].map(function(i){const n=i<5?'f-h'+(i+1):'f-l1';
       return '<div class="plant-input-wrap"><span>P'+i+'</span>'+
         '<input type="number" inputmode="decimal" id="f-h'+i+'" value="'+(data['h'+i]||'')+'"'+
-        ' oninput="calcAvg(\'f-h\',\'f-avg-height\')" onchange="autoAdvance(this,\''+n+'\')"></div>';}).join('')+
+        ' oninput="calcAvg(\'f-h\',\'f-avg-height\');autoSaveFieldEntry()" onchange="autoAdvance(this,\''+n+'\')"></div>';}).join('')+
     '</div><div class="avg-display" id="f-avg-height">Avg: '+(data.avg_height?data.avg_height+' in':'\u2014')+'</div></div>'+
     '<div class="form-section-title">LEAF COUNT \u2014 5 Plants</div>'+
     '<div class="field-group"><div class="plant-grid">'+
     [1,2,3,4,5].map(function(i){const n=i<5?'f-l'+(i+1):'f-notes';
       return '<div class="plant-input-wrap"><span>P'+i+'</span>'+
         '<input type="number" inputmode="numeric" id="f-l'+i+'" value="'+(data['l'+i]||'')+'"'+
-        ' oninput="calcAvg(\'f-l\',\'f-avg-leaves\')" onchange="autoAdvance(this,\''+n+'\')"></div>';}).join('')+
+        ' oninput="calcAvg(\'f-l\',\'f-avg-leaves\');autoSaveFieldEntry()" onchange="autoAdvance(this,\''+n+'\')"></div>';}).join('')+
     '</div><div class="avg-display" id="f-avg-leaves">Avg: '+(data.avg_leaves?data.avg_leaves+' leaves':'\u2014')+'</div></div>'+
     '<div class="field-group"><label>Notes / Flag</label>'+
     '<textarea id="f-notes" placeholder="e.g. flag, bugs...">'+(data.notes||'')+'</textarea></div>';
@@ -1031,19 +1101,64 @@ function exportSession(){
     } else {buildWeeklyXLSX(summaryRows,plantRows,date);}
   }
 }
+function flagOutliers(ws, rows, numericColIndices) {
+  // Flag cells that are negative or >2 SD from column mean with yellow fill
+  const yellow = {patternType:'solid', fgColor:{rgb:'FFFF00'}};
+  numericColIndices.forEach(function(col) {
+    const vals = [];
+    for (var r = 1; r < rows.length; r++) {
+      const v = rows[r][col];
+      if (typeof v === 'number' && !isNaN(v)) vals.push(v);
+    }
+    if (vals.length < 3) return;
+    const mean = vals.reduce(function(a,b){return a+b;},0) / vals.length;
+    const sd = Math.sqrt(vals.map(function(v){return (v-mean)*(v-mean);}).reduce(function(a,b){return a+b;},0) / vals.length);
+    for (var r = 1; r < rows.length; r++) {
+      const v = rows[r][col];
+      if (typeof v !== 'number' || isNaN(v)) continue;
+      if (v < 0 || (sd > 0 && Math.abs(v - mean) > 2 * sd)) {
+        const addr = XLSX.utils.encode_cell({r: r, c: col});
+        if (ws[addr]) {
+          ws[addr].s = {fill: yellow};
+        }
+      }
+    }
+  });
+}
 function buildWeeklyXLSX(summaryRows,plantRows,date){
   const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(summaryRows),'Summary');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(plantRows),'Individual Readings');
-  XLSX.writeFile(wb,'field_data_'+currentSession.side+'_'+date+'.xlsx');
-  showToast('Export ready!');
+  const summarySheet=XLSX.utils.aoa_to_sheet(summaryRows);
+  // Flag numeric columns: Row1Cnt(6), Row2Cnt(7), PlantsDm2(8), HeightIn(9), HeightM(10),
+  // LeafArea(11), LeafWet(12), StemWet(13), LeafDry(14), StemDry(15), LAI(16), AGDM(17)
+  flagOutliers(summarySheet, summaryRows, [6,7,8,9,10,11,12,13,14,15,16,17]);
+  const plantSheet=XLSX.utils.aoa_to_sheet(plantRows);
+  // Flag H1-H5(4-8), AvgH(9), L1-L5(10-14), AvgL(15)
+  flagOutliers(plantSheet, plantRows, [4,5,6,7,8,9,10,11,12,13,14,15]);
+  XLSX.utils.book_append_sheet(wb,summarySheet,'Summary');
+  XLSX.utils.book_append_sheet(wb,plantSheet,'Individual Readings');
+  XLSX.writeFile(wb,'field_data_'+currentSession.side+'_'+date+'.xlsx',{cellStyles:true});
+  showToast('Export ready! Outliers flagged yellow.');
 }
 function buildHarvestXLSX(harvestRows,dryingRows,date){
   const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(harvestRows),'Harvest Data');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(dryingRows),'Drying Log');
-  XLSX.writeFile(wb,'harvest_data_'+currentSession.side+'_'+date+'.xlsx');
-  showToast('Export ready!');
+  const harvestSheet=XLSX.utils.aoa_to_sheet(harvestRows);
+  // Flag numeric harvest columns — look at header row to find numeric ones dynamically
+  if (harvestRows.length > 1) {
+    const header = harvestRows[0];
+    const numericCols = [];
+    header.forEach(function(h, i) {
+      // Skip text columns: Date(0), Plot(1), Technician, Notes
+      if (typeof h === 'string' && /weight|count|plants|height|area|lai|agdm|wet|dry|fresh|kg|g\b/i.test(h)) {
+        numericCols.push(i);
+      }
+    });
+    flagOutliers(harvestSheet, harvestRows, numericCols);
+  }
+  const dryingSheet=XLSX.utils.aoa_to_sheet(dryingRows);
+  XLSX.utils.book_append_sheet(wb,harvestSheet,'Harvest Data');
+  XLSX.utils.book_append_sheet(wb,dryingSheet,'Drying Log');
+  XLSX.writeFile(wb,'harvest_data_'+currentSession.side+'_'+date+'.xlsx',{cellStyles:true});
+  showToast('Export ready! Outliers flagged yellow.');
 }
 
 function showToast(msg){
