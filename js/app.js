@@ -50,9 +50,11 @@ function showScreen(id) {
   if (id === 'screen-home') renderHome();
   if (id === 'screen-sessions') renderSessionsList();
   if (id === 'screen-new-session') initNewSessionForm();
+  if (id === 'screen-setups') renderSetupsList();
 }
 function backToSessionMenu() {
   showScreen('screen-session-menu');
+  if (isSetupSession(currentSession)) { renderSetupSessionMenu(); return; }
   if (currentGroup && currentSession && currentSession.type !== 'Harvest') {
     openGroup(currentGroup);
   } else {
@@ -70,10 +72,10 @@ function renderCropSelect() {
       '<div class="crop-card-icon">'+c.icon+'</div>'+
       '<div class="crop-card-info"><div class="crop-card-name">'+c.name+'</div><div class="crop-card-desc">'+c.desc+'</div></div>'+
       '<span class="crop-card-arrow">'+(sel?'✓':'›')+'</span></div>';
-  }).join('');
+  }).join('') + setupCropCards(selectedCrop ? selectedCrop.id : null);
 }
 function selectCrop(id) {
-  selectedCrop = CROPS.find(function(c){return c.id===id;});
+  selectedCrop = id.indexOf('setup:')===0 ? cropFromSetupId(id) : CROPS.find(function(c){return c.id===id;});
   if (!selectedCrop) return;
   saveLastCrop(id);
   document.getElementById('home-crop-subtitle').textContent = selectedCrop.name;
@@ -84,7 +86,7 @@ function selectCrop(id) {
 // --- HOME ---
 
 function handleSessionBack() {
-  if (currentGroup) {
+  if (currentGroup !== null && currentGroup !== undefined) {
     currentGroup = null;
     renderSessionMenu();
   } else {
@@ -100,7 +102,7 @@ function renderHome() {
   el.innerHTML = '<div style="color:rgba(255,255,255,0.7);font-size:12px;font-weight:700;letter-spacing:0.5px;margin-bottom:8px;">RECENT</div>'+
     recent.map(function(s){
       return '<div class="session-card" style="margin-bottom:8px;" onclick="openSession(\''+s.id+'\')">'+
-        '<div class="session-card-info"><h3>'+s.date+' \u00b7 '+s.side+'</h3><p>'+s.crop+' \u00b7 '+s.type+'</p></div>'+
+        '<div class="session-card-info"><h3>'+s.date+' \u00b7 '+esc(s.side)+'</h3><p>'+esc(s.crop)+' \u00b7 '+(s.setup?'Crop setup':s.type)+'</p></div>'+
         '<span class="session-card-arrow">\u203a</span></div>';
     }).join('');
 }
@@ -117,6 +119,7 @@ function initNewSessionForm() {
   document.getElementById('harvest-bag-weights').style.display = 'none';
   document.getElementById('session-tech').value = '';
   if (selectedCrop) document.getElementById('session-crop-display').textContent = selectedCrop.name;
+  initSetupNewSession();
 }
 function selectSide(side) {
   selectedSide = side;
@@ -130,6 +133,7 @@ function selectSessionType(type) {
   document.getElementById('harvest-bag-weights').style.display = type==='Harvest'?'flex':'none';
 }
 function startSession() {
+  if (selectedCrop && selectedCrop.isSetup) { startSetupSession(); return; }
   const date = document.getElementById('session-date').value;
   const crop = selectedCrop ? selectedCrop.name : 'Forage Sorghum';
   const tech = document.getElementById('session-tech').value;
@@ -168,15 +172,16 @@ function initMap() {
 }
 
 function getDOY(dateStr) {
-  const parts = dateStr.split('-');
-  const d = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
-  return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+  // Pure calendar math in UTC so daylight-saving changes can't shift the day
+  const p = dateStr.split('-').map(Number);
+  return Math.round((Date.UTC(p[0], p[1]-1, p[2]) - Date.UTC(p[0], 0, 0)) / 86400000);
 }
 
 function getAllMapPoints() {
   const sessions = getSessions();
   const points = [];
   Object.values(sessions).forEach(function(session) {
+    if (session.setup) { Array.prototype.push.apply(points, setupMapPoints(session)); return; }
     const doy = getDOY(session.date);
     const sc = session.side.charAt(0);
     SPANS.forEach(function(span) {
@@ -325,15 +330,17 @@ function openFieldMap(captureMode, callback) {
   }, 100);
 }
 
+let mapReturnScreen = 'screen-field-entry';
 function closeMap() {
   stopLiveLocation();
   if (captureCallback) {
-    // Cancelled capture — go back to field entry
-    showScreen('screen-field-entry');
+    // Cancelled capture — go back to the entry screen that opened the map
+    showScreen(mapReturnScreen);
   } else {
     showScreen('screen-home');
   }
   captureCallback = null;
+  mapReturnScreen = 'screen-field-entry';
 }
 
 function captureFromMap() {
@@ -351,7 +358,8 @@ function captureFromMap() {
     captureCallback(lat, lng);
   }
   captureCallback = null;
-  showScreen('screen-field-entry');
+  showScreen(mapReturnScreen);
+  mapReturnScreen = 'screen-field-entry';
 }
 
 // --- CALCULATIONS ---
@@ -439,6 +447,9 @@ function renderGroupProgressDots(keys, store, isRef) {
 
 function openEditBagWeights() {
   if (!currentSession) return;
+  if (isSetupSession(currentSession)) { openSetupBagWeights(); return; }
+  document.getElementById('edit-bag-sorghum').style.display = 'flex';
+  document.getElementById('edit-bag-setup').style.display = 'none';
   const bw = currentSession.bagWeights || {};
   document.getElementById('edit-bag-ziplock').value = bw.ziplock || '';
   document.getElementById('edit-bag-purple').value = bw.purple || '';
@@ -447,6 +458,7 @@ function openEditBagWeights() {
 }
 function saveEditBagWeights() {
   if (!currentSession) return;
+  if (isSetupSession(currentSession)) { saveSetupBagWeights(); return; }
   if (!currentSession.bagWeights) currentSession.bagWeights = {};
   const z = parseFloat(document.getElementById('edit-bag-ziplock').value);
   const p = parseFloat(document.getElementById('edit-bag-purple').value);
@@ -460,6 +472,7 @@ function saveEditBagWeights() {
 
 function renderSessionMenu() {
   if (!currentSession) return;
+  if (isSetupSession(currentSession)) { renderSetupSessionMenu(); return; }
   const isHarvest = currentSession.type === 'Harvest';
   document.getElementById('session-info-bar').textContent =
     currentSession.crop + ' · ' + currentSession.type + (currentSession.tech ? ' · ' + currentSession.tech : '');
@@ -906,10 +919,12 @@ function getDryingStableCount(){
   return getAllHarvestPlotKeys().filter(function(k){return isPlotStable(k);}).length;
 }
 function getFinalDryWeight(key){
+  // Recalculate from the raw weight so edited bag weights are applied
   const log=currentSession.dryingLog||{};
-  const entries=(log[key]||[]).filter(function(e){return e.net!==null&&e.net!==undefined;});
+  const entries=(log[key]||[]).filter(function(e){return e.raw!==null&&e.raw!==undefined&&e.raw!=='';});
   if(!entries.length)return null;
-  return entries[entries.length-1].net;
+  const bw=getBW();
+  return parseFloat(entries[entries.length-1].raw)-((bw.purple||0)+(bw.brownPaper||0));
 }
 function openDryingLog(){
   if(!currentSession.dryingLog)currentSession.dryingLog={};
@@ -974,7 +989,7 @@ function renderSessionsList(){
   list.innerHTML=all.map(function(s){
     return '<div class="session-card">'+
       '<div class="session-card-info" onclick="openSession(\''+s.id+'\')" style="flex:1;cursor:pointer;">'+
-      '<h3>'+s.date+' \u00b7 '+s.side+'</h3><p>'+s.crop+' \u00b7 '+s.type+(s.tech?' \u00b7 '+s.tech:'')+'</p></div>'+
+      '<h3>'+s.date+' \u00b7 '+esc(s.side)+'</h3><p>'+esc(s.crop)+' \u00b7 '+(s.setup?'Crop setup':s.type)+(s.tech?' \u00b7 '+esc(s.tech):'')+'</p></div>'+
       '<button class="btn-delete" onclick="deleteSession(\''+s.id+'\')">\ud83d\uddd1</button></div>';
   }).join('');
 }
@@ -984,6 +999,13 @@ function deleteSession(id){
 }
 function openSession(id){
   const s=getSessions();currentSession=s[id];
+  currentGroup=null;
+  if(isSetupSession(currentSession)){
+    if(!currentSession.data)currentSession.data={};
+    if(!currentSession.dryingLog)currentSession.dryingLog={};
+    if(!currentSession.bagWeights)currentSession.bagWeights={};
+    showScreen('screen-session-menu');renderSessionMenu();return;
+  }
   selectedSide=currentSession.side;selectedSessionType=currentSession.type;
   if(!currentSession.harvest)currentSession.harvest={};
   if(!currentSession.dryingLog)currentSession.dryingLog={};
@@ -992,8 +1014,21 @@ function openSession(id){
 }
 
 // --- EXPORT ---
+// Uses xlsx-js-style (a SheetJS build that can write cell colors).
+// The plain SheetJS build silently drops the yellow outlier fills.
+const XLSX_URL='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+function loadXLSX(cb){
+  if(typeof XLSX!=='undefined'){cb();return;}
+  showToast('Loading export library...');
+  const script=document.createElement('script');
+  script.src=XLSX_URL;
+  script.onload=cb;
+  script.onerror=function(){showToast('Export needs internet the first time');};
+  document.head.appendChild(script);
+}
 function exportSession(){
   if(!currentSession)return;
+  if(isSetupSession(currentSession)){exportSetupSession();return;}
   showToast('Preparing export...');
   const date=currentSession.date,doy=getDOY(date),sc=currentSession.side.charAt(0);
   const isHarvest=currentSession.type==='Harvest';
@@ -1013,7 +1048,7 @@ function exportSession(){
       harvestRows.push([label,h.plot_size_m2||'',
         h.plant_count||'',
         h.sample_wt||'',
-        h.biomass_sub_wet_raw||'',h.biomass_sub_wet_net!=null?h.biomass_sub_wet_net.toFixed(2):'',
+        h.biomass_sub_wet_raw||'',h.biomass_sub_wet_raw!=null?(h.biomass_sub_wet_raw-(bw.purple||0)).toFixed(2):'',
         bw.purple||'',bw.brownPaper||'',
         getFinalDryWeight(key)||'',currentSession.tech||'',h.notes||''
       ]);
@@ -1031,13 +1066,7 @@ function exportSession(){
         dryingRows.push([label,idx+1,entry.date||'',parseFloat(entry.raw),net.toFixed(2),pct,stab]);
       });
     });
-    if(typeof XLSX==='undefined'){
-      showToast('Loading export library...');
-      const script=document.createElement('script');
-      script.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-      script.onload=function(){buildHarvestXLSX(harvestRows,dryingRows,date);};
-      document.head.appendChild(script);
-    } else {buildHarvestXLSX(harvestRows,dryingRows,date);}
+    loadXLSX(function(){buildHarvestXLSX(harvestRows,dryingRows,date);});
   } else {
     const summaryHeader=['Date','DOY','Plot Name','Technician','Growth Stage/#Leaves','Plot Size m2',
       'Row 1 Count','Row 2 Count','# Plants/m2','Plant Height in','Plant Height m','Leaf Area cm2',
@@ -1092,37 +1121,40 @@ function exportSession(){
         d.avg_leaves?parseFloat(d.avg_leaves):''
       ]);
     });});
-    if(typeof XLSX==='undefined'){
-      showToast('Loading export library...');
-      const script=document.createElement('script');
-      script.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-      script.onload=function(){buildWeeklyXLSX(summaryRows,plantRows,date);};
-      document.head.appendChild(script);
-    } else {buildWeeklyXLSX(summaryRows,plantRows,date);}
+    loadXLSX(function(){buildWeeklyXLSX(summaryRows,plantRows,date);});
   }
 }
-function flagOutliers(ws, rows, numericColIndices) {
-  // Flag cells that are negative or >2 SD from column mean with yellow fill
+// Flag likely typos with a yellow fill: negative values, or values whose
+// modified z-score (median / MAD, Iglewicz & Hoaglin) is above 3.5.
+// Median-based so one typo can't hide itself by inflating the spread,
+// which a mean/SD rule can't avoid in small groups.
+// groupCol (optional): compare rows only against others in the same group.
+function median(a) { const s = a.slice().sort(function(x,y){return x-y;}), m = Math.floor(s.length/2); return s.length%2 ? s[m] : (s[m-1]+s[m])/2; }
+function flagOutliers(ws, rows, numericColIndices, groupCol) {
   const yellow = {patternType:'solid', fgColor:{rgb:'FFFF00'}};
+  const groups = {};
+  for (let r = 1; r < rows.length; r++) {
+    const g = groupCol === undefined ? '_all' : String(rows[r][groupCol]);
+    (groups[g] = groups[g] || []).push(r);
+  }
   numericColIndices.forEach(function(col) {
-    const vals = [];
-    for (var r = 1; r < rows.length; r++) {
-      const v = rows[r][col];
-      if (typeof v === 'number' && !isNaN(v)) vals.push(v);
-    }
-    if (vals.length < 3) return;
-    const mean = vals.reduce(function(a,b){return a+b;},0) / vals.length;
-    const sd = Math.sqrt(vals.map(function(v){return (v-mean)*(v-mean);}).reduce(function(a,b){return a+b;},0) / vals.length);
-    for (var r = 1; r < rows.length; r++) {
-      const v = rows[r][col];
-      if (typeof v !== 'number' || isNaN(v)) continue;
-      if (v < 0 || (sd > 0 && Math.abs(v - mean) > 2 * sd)) {
-        const addr = XLSX.utils.encode_cell({r: r, c: col});
-        if (ws[addr]) {
-          ws[addr].s = {fill: yellow};
-        }
+    Object.keys(groups).forEach(function(g) {
+      const idx = groups[g].filter(function(r){ const v = rows[r][col]; return typeof v === 'number' && !isNaN(v); });
+      const vals = idx.map(function(r){ return rows[r][col]; });
+      let med = null, scale = 0;
+      if (vals.length >= 3) {
+        med = median(vals);
+        const dev = vals.map(function(v){ return Math.abs(v - med); });
+        const mad = median(dev);
+        if (mad > 0) scale = mad / 0.6745;
+        else { const meanAD = dev.reduce(function(a,b){return a+b;},0) / dev.length; scale = meanAD * 1.253314; }
       }
-    }
+      idx.forEach(function(r) {
+        const v = rows[r][col];
+        const flag = v < 0 || (scale > 0 && Math.abs(v - med) / scale > 3.5);
+        if (flag) { const addr = XLSX.utils.encode_cell({r: r, c: col}); if (ws[addr]) ws[addr].s = {fill: yellow}; }
+      });
+    });
   });
 }
 function buildWeeklyXLSX(summaryRows,plantRows,date){
@@ -1170,7 +1202,7 @@ function showToast(msg){
 window.addEventListener('load',function(){
   const lastCropId=getLastCrop();
   if(lastCropId){
-    const crop=CROPS.find(function(c){return c.id===lastCropId;});
+    const crop=lastCropId.indexOf('setup:')===0?cropFromSetupId(lastCropId):CROPS.find(function(c){return c.id===lastCropId;});
     if(crop){
       selectedCrop=crop;
       document.getElementById('home-crop-subtitle').textContent=crop.name;

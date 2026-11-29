@@ -115,3 +115,32 @@ html, body { height: 100%; overflow: hidden; font-family: -apple-system, 'SF Pro
 .map-label { background: none; border: none; box-shadow: none; }
 .map-label-inner { background: rgba(0,0,0,0.75); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 10px; white-space: nowrap; }
 .map-label-inner.current { background: rgba(45,106,45,0.9); }
+
+/* ---- CROP SETUPS ---- */
+.btn-setup-manage { background: rgba(255,255,255,0.12); color: var(--white); border: 1.5px dashed rgba(255,255,255,0.5); border-radius: 16px; padding: 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.btn-setup-manage:active { opacity: 0.7; }
+.setup-empty { text-align: center; color: var(--gray-3); padding: 40px 16px; line-height: 1.6; }
+.setup-card { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.setup-card-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.setup-card-icon { font-size: 32px; }
+.setup-card-name { font-size: 16px; font-weight: 700; }
+.setup-card-sub { font-size: 12px; color: var(--gray-3); margin-top: 2px; }
+.setup-card-actions { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--gray-5); }
+.setup-card-actions button { background: none; border: none; border-right: 1px solid var(--gray-5); padding: 12px 4px; font-size: 14px; font-weight: 600; color: var(--green); cursor: pointer; }
+.setup-card-actions button:last-child { border-right: none; }
+.setup-card-actions button.danger { color: var(--red); }
+.setup-hint { font-size: 13px; color: var(--gray-3); line-height: 1.4; }
+.setup-block { background: var(--white); border: 1.5px solid var(--gray-5); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.setup-block-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: var(--green); text-transform: uppercase; letter-spacing: 0.4px; }
+.setup-x { background: none; border: none; color: var(--red); font-size: 14px; font-weight: 600; cursor: pointer; padding: 4px 6px; }
+.setup-mv { background: var(--gray-6); border: 1px solid var(--gray-5); border-radius: 6px; font-size: 12px; padding: 4px 8px; margin-right: 4px; cursor: pointer; color: var(--gray-2); }
+.setup-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.setup-row input { min-width: 0; background: var(--white); border: 1.5px solid var(--gray-5); border-radius: var(--radius-sm); padding: 12px; font-size: 16px; }
+.setup-select { flex: 2; min-width: 0; background: var(--white); border: 1.5px solid var(--gray-5); border-radius: var(--radius-sm); padding: 12px; font-size: 16px; color: var(--gray-1); }
+.setup-add { padding: 12px 16px; font-size: 15px; }
+.setup-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.setup-check { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--gray-2); text-transform: none !important; letter-spacing: 0 !important; font-weight: 500 !important; }
+.setup-check input { width: 20px; height: 20px; accent-color: var(--green); }
+.setup-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.setup-icon { font-size: 24px; width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid var(--gray-5); background: var(--white); cursor: pointer; }
+.setup-icon.active { border-color: var(--green); background: var(--green-pale); }

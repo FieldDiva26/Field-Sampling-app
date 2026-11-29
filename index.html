@@ -55,14 +55,14 @@
         <label>Crop</label>
         <div class="calc-field has-value" id="session-crop-display">Forage Sorghum</div>
       </div>
-      <div class="field-group">
+      <div class="field-group" id="ns-side-group">
         <label>Side</label>
         <div class="toggle-group">
           <button class="toggle-btn active" id="side-east" onclick="selectSide('East')">East</button>
           <button class="toggle-btn" id="side-west" onclick="selectSide('West')">West</button>
         </div>
       </div>
-      <div class="field-group">
+      <div class="field-group" id="ns-type-group">
         <label>Session Type</label>
         <div class="toggle-group">
           <button class="toggle-btn active" id="type-weekly" onclick="selectSessionType('Weekly')">Weekly</button>
@@ -84,6 +84,7 @@
           <input type="number" inputmode="decimal" id="bag-brown" placeholder="e.g. 59.56" />
         </div>
       </div>
+      <div id="setup-bag-weights" style="display:none;flex-direction:column;gap:14px;"></div>
       <div class="field-group">
         <label>Technician</label>
         <input type="text" id="session-tech" placeholder="Your name" />
@@ -126,15 +127,18 @@
     </div>
     <div class="form-body" style="padding:20px 16px;gap:16px;display:flex;flex-direction:column;">
       <p style="color:#666;font-size:14px;margin:0;">Update the tare (empty) bag weights for this session. Net weights in the export will recalculate automatically.</p>
-      <div class="field-group"><label>Ziplock Bag (g)</label>
-        <input type="number" inputmode="decimal" id="edit-bag-ziplock" placeholder="e.g. 5.5">
+      <div id="edit-bag-sorghum" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="field-group"><label>Ziplock Bag (g)</label>
+          <input type="number" inputmode="decimal" id="edit-bag-ziplock" placeholder="e.g. 5.5">
+        </div>
+        <div class="field-group"><label>Purple Bag (g)</label>
+          <input type="number" inputmode="decimal" id="edit-bag-purple" placeholder="e.g. 34.0">
+        </div>
+        <div class="field-group"><label>Brown Paper Bag (g)</label>
+          <input type="number" inputmode="decimal" id="edit-bag-brown" placeholder="e.g. 10.5">
+        </div>
       </div>
-      <div class="field-group"><label>Purple Bag (g)</label>
-        <input type="number" inputmode="decimal" id="edit-bag-purple" placeholder="e.g. 34.0">
-      </div>
-      <div class="field-group"><label>Brown Paper Bag (g)</label>
-        <input type="number" inputmode="decimal" id="edit-bag-brown" placeholder="e.g. 10.5">
-      </div>
+      <div id="edit-bag-setup" style="display:none;flex-direction:column;gap:16px;"></div>
     </div>
     <div class="screen-footer">
       <button class="btn-secondary" onclick="backToSessionMenu()">Cancel</button>
@@ -215,8 +219,51 @@
     <div id="sessions-list" class="sessions-list"></div>
   </div>
 
+  <!-- SCREEN: Crop Setups list -->
+  <div id="screen-setups" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" onclick="showScreen('screen-crop-select')">← Back</button>
+      <h2>Crop Setups</h2>
+    </div>
+    <div id="setups-list" class="sessions-list"></div>
+    <div class="screen-footer">
+      <button class="btn-secondary" onclick="startImportSetup()">Import</button>
+      <button class="btn-primary" onclick="openSetupEditor(null)">+ New Setup</button>
+    </div>
+    <input type="file" id="setup-import-input" accept=".json,application/json" style="display:none" onchange="handleSetupImport(this)">
+  </div>
+
+  <!-- SCREEN: Crop Setup editor -->
+  <div id="screen-setup-editor" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" onclick="cancelSetupEditor()">← Cancel</button>
+      <h2 id="setup-editor-title">New Setup</h2>
+    </div>
+    <div class="form-body" id="setup-editor-body"></div>
+    <div class="screen-footer">
+      <button class="btn-primary" onclick="saveSetupEditor()">Save Setup</button>
+    </div>
+  </div>
+
+  <!-- SCREEN: Setup plot entry -->
+  <div id="screen-setup-entry" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" onclick="setupEntryBack()">← Back</button>
+      <div style="flex:1;min-width:0;">
+        <h2 id="setup-entry-title">Plot</h2>
+        <div id="setup-entry-sub" style="font-size:12px;color:#777;font-weight:600;"></div>
+      </div>
+      <span id="setup-autosave-badge" style="font-size:12px;color:#2d6a2d;font-weight:600;opacity:0;transition:opacity 0.5s;">✓ Saved</span>
+    </div>
+    <div class="form-body" id="setup-entry-form"></div>
+    <div class="screen-footer">
+      <button class="btn-primary" id="setup-entry-next" onclick="setupEntryNext()">Next →</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/setups.js?v=1"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>
