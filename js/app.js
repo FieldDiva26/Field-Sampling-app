@@ -108,8 +108,9 @@ function renderHome() {
 }
 
 // --- SAMPLE BAGS (weekly) ---
-const SAMPLE_BAGS=[{key:'white',name:'White',color:'#ffffff'},{key:'green',name:'Green',color:'#3a8a3a'},
-  {key:'blue',name:'Blue',color:'#2f6fd0'},{key:'red',name:'Red',color:'#d03a2f'}];
+const SAMPLE_BAGS=[{key:'white',name:'White',color:'#ffffff'},{key:'orange',name:'Orange',color:'#ee8a1f'},
+  {key:'green',name:'Green',color:'#3a8a3a'},{key:'blue',name:'Blue',color:'#2f6fd0'},{key:'red',name:'Red',color:'#d03a2f'}];
+
 // Every bag that can be picked on a plot's Lab tab (keys match session.bagWeights)
 const PICK_BAGS=SAMPLE_BAGS.concat([{key:'ziplock',name:'Ziplock',color:'#e6eef3'},
   {key:'purple',name:'Purple',color:'#7b3fa0'},{key:'brownPaper',name:'Paper',color:'#b08a5a'}]);
@@ -686,7 +687,7 @@ function openGroup(group) {
 function openPlotEntry(key) {
   currentPlotKey=key; currentMode='destructive';
   const data=Object.assign({},currentSession.plots[key]||{});
-  // New plot: start on the bag color used last in this session
+  // New plot: start on the bag color tapped last in this session
   if(!data.bag_color&&!data.bag_weight&&currentSession.lastBagColor)data.bag_color=currentSession.lastBagColor;
   const isLys=LYSIMETER_SPANS.indexOf(parseInt(key))>=0;
   const label=key.replace(/([0-9]+)([EW])([AB])/,'Span $1$2 \u00b7 $3');
