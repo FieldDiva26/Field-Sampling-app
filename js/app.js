@@ -110,9 +110,12 @@ function renderHome() {
 // --- SAMPLE BAGS (weekly) ---
 const SAMPLE_BAGS=[{key:'white',name:'White',color:'#ffffff'},{key:'green',name:'Green',color:'#3a8a3a'},
   {key:'blue',name:'Blue',color:'#2f6fd0'},{key:'red',name:'Red',color:'#d03a2f'}];
+// Every bag that can be picked on a plot's Lab tab (keys match session.bagWeights)
+const PICK_BAGS=SAMPLE_BAGS.concat([{key:'ziplock',name:'Ziplock',color:'#e6eef3'},
+  {key:'purple',name:'Purple',color:'#7b3fa0'},{key:'brownPaper',name:'Paper',color:'#b08a5a'}]);
 function getBagDefaults(){try{return JSON.parse(localStorage.getItem('fs_sample_bag_defaults')||'{}');}catch(e){return {};}}
 function setBagDefaults(o){try{localStorage.setItem('fs_sample_bag_defaults',JSON.stringify(o));}catch(e){}}
-function bagName(key){const b=SAMPLE_BAGS.find(function(x){return x.key===key;});return b?b.name:'';}
+function bagName(key){const b=PICK_BAGS.find(function(x){return x.key===key;});return b?b.name:'';}
 // Weight for a weekly plot: its bag color's weight this session, else the old typed weight
 function plotBagWeight(d){
   if(d&&d.bag_color){const w=(currentSession.bagWeights||{})[d.bag_color];return (w===null||w===undefined||isNaN(w))?null:w;}
@@ -735,7 +738,7 @@ function openPlotEntry(key) {
     '<div class="field-group"><label>Leaf Area (cm\u00b2)</label>'+
     '<input type="number" inputmode="decimal" id="lab-leaf-area" value="'+(data.leaf_area||'')+'" oninput="calcLAI();autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>Sample Bag</label>'+
-    '<div class="bag-picks">'+SAMPLE_BAGS.map(function(b){
+    '<div class="bag-picks">'+PICK_BAGS.map(function(b){
       return '<button type="button" class="bag-pick'+(data.bag_color===b.key?' active':'')+'" data-bag="'+b.key+'" onclick="pickBagColor(\''+b.key+'\')">'+
         '<span class="bag-swatch" style="background:'+b.color+'"></span>'+b.name+'</button>';}).join('')+'</div>'+
     '<input type="hidden" id="lab-bag-color" value="'+(data.bag_color||'')+'">'+
