@@ -107,6 +107,39 @@ function renderHome() {
     }).join('');
 }
 
+// --- SAMPLE BAGS (weekly) ---
+const SAMPLE_BAGS=[{key:'white',name:'White',color:'#ffffff'},{key:'green',name:'Green',color:'#3a8a3a'},
+  {key:'blue',name:'Blue',color:'#2f6fd0'},{key:'red',name:'Red',color:'#d03a2f'}];
+function getBagDefaults(){try{return JSON.parse(localStorage.getItem('fs_sample_bag_defaults')||'{}');}catch(e){return {};}}
+function setBagDefaults(o){try{localStorage.setItem('fs_sample_bag_defaults',JSON.stringify(o));}catch(e){}}
+function bagName(key){const b=SAMPLE_BAGS.find(function(x){return x.key===key;});return b?b.name:'';}
+// Weight for a weekly plot: its bag color's weight this session, else the old typed weight
+function plotBagWeight(d){
+  if(d&&d.bag_color){const w=(currentSession.bagWeights||{})[d.bag_color];return (w===null||w===undefined||isNaN(w))?null:w;}
+  return d&&d.bag_weight?d.bag_weight:null;
+}
+function pickBagColor(key){
+  document.getElementById('lab-bag-color').value=key;
+  const w=(currentSession.bagWeights||{})[key];
+  document.getElementById('lab-bag-weight').value=(w===null||w===undefined)?'':w;
+  document.querySelectorAll('.bag-pick').forEach(function(b){b.classList.toggle('active',b.dataset.bag===key);});
+  const info=document.getElementById('lab-bag-info');
+  info.textContent=(w===null||w===undefined)?bagName(key)+' bag has no weight yet \u2014 set it with \u2696 Bag Wts':bagName(key)+' bag = '+w+' g';
+  currentSession.lastBagColor=key;
+  calcLAI();autoSaveFieldEntry();
+}
+// Recompute stored nets for weekly plots after bag weights change
+function recalcWeeklyNets(){
+  Object.keys(currentSession.plots||{}).forEach(function(k){
+    const d=currentSession.plots[k];if(!d.bag_color)return;
+    const w=plotBagWeight(d)||0,lt=w*(d.leaf_bag_count||1),st=w*(d.stem_bag_count||1);
+    d.bag_weight=plotBagWeight(d);
+    d.leaf_wet=d.leaf_wet_raw!=null?d.leaf_wet_raw-lt:null;d.stem_wet=d.stem_wet_raw!=null?d.stem_wet_raw-st:null;
+    d.leaf_dry=d.leaf_dry_raw!=null?d.leaf_dry_raw-lt:null;d.stem_dry=d.stem_dry_raw!=null?d.stem_dry_raw-st:null;
+    d.agdm=(d.leaf_dry_raw&&d.stem_dry_raw)?d.leaf_dry+d.stem_dry:null;
+  });
+}
+
 // --- NEW SESSION ---
 function initNewSessionForm() {
   const today = new Date().toISOString().split('T')[0];
@@ -116,7 +149,11 @@ function initNewSessionForm() {
   document.getElementById('side-west').classList.remove('active');
   document.getElementById('type-weekly').classList.add('active');
   document.getElementById('type-harvest').classList.remove('active');
-  document.getElementById('harvest-bag-weights').style.display = 'none';
+  document.getElementById('harvest-bag-weights').style.display = 'flex';
+  const bd=getBagDefaults();
+  ['ziplock','purple','brown'].forEach(function(k){const v=bd['_'+k];document.getElementById('bag-'+k).value=v==null?'':v;});
+  SAMPLE_BAGS.forEach(function(b){document.getElementById('bag-'+b.key).value=bd[b.key]==null?'':bd[b.key];});
+  document.getElementById('weekly-bag-weights').style.display = 'flex';
   document.getElementById('session-tech').value = '';
   if (selectedCrop) document.getElementById('session-crop-display').textContent = selectedCrop.name;
   initSetupNewSession();
@@ -130,7 +167,8 @@ function selectSessionType(type) {
   selectedSessionType = type;
   document.getElementById('type-weekly').classList.toggle('active', type==='Weekly');
   document.getElementById('type-harvest').classList.toggle('active', type==='Harvest');
-  document.getElementById('harvest-bag-weights').style.display = type==='Harvest'?'flex':'none';
+  document.getElementById('harvest-bag-weights').style.display = 'flex';
+  document.getElementById('weekly-bag-weights').style.display = type==='Weekly'?'flex':'none';
 }
 function startSession() {
   if (selectedCrop && selectedCrop.isSetup) { startSetupSession(); return; }
@@ -149,6 +187,18 @@ function startSession() {
       brownPaper: parseFloat(document.getElementById('bag-brown').value)||null
     }
   };
+  const bd0=getBagDefaults();
+  [['ziplock','ziplock'],['purple','purple'],['brown','brownPaper']].forEach(function(k){const v=currentSession.bagWeights[k[1]];if(v)bd0['_'+k[0]]=v;});
+  setBagDefaults(bd0);
+  if (selectedSessionType==='Weekly') {
+    const bd=getBagDefaults();
+    SAMPLE_BAGS.forEach(function(b){
+      const v=parseFloat(document.getElementById('bag-'+b.key).value);
+      currentSession.bagWeights[b.key]=isNaN(v)?null:v;
+      if(!isNaN(v))bd[b.key]=v;
+    });
+    setBagDefaults(bd);
+  }
   saveCurrentSession();
   showScreen('screen-session-menu');
   renderSessionMenu();
@@ -448,9 +498,12 @@ function renderGroupProgressDots(keys, store, isRef) {
 function openEditBagWeights() {
   if (!currentSession) return;
   if (isSetupSession(currentSession)) { openSetupBagWeights(); return; }
+  const weekly = currentSession.type !== 'Harvest';
   document.getElementById('edit-bag-sorghum').style.display = 'flex';
+  document.getElementById('edit-bag-weekly').style.display = weekly ? 'flex' : 'none';
   document.getElementById('edit-bag-setup').style.display = 'none';
   const bw = currentSession.bagWeights || {};
+  SAMPLE_BAGS.forEach(function(b){document.getElementById('edit-bag-'+b.key).value = bw[b.key]==null ? '' : bw[b.key];});
   document.getElementById('edit-bag-ziplock').value = bw.ziplock || '';
   document.getElementById('edit-bag-purple').value = bw.purple || '';
   document.getElementById('edit-bag-brown').value = bw.brownPaper || '';
@@ -466,7 +519,19 @@ function saveEditBagWeights() {
   if (!isNaN(z)) currentSession.bagWeights.ziplock = z;
   if (!isNaN(p)) currentSession.bagWeights.purple = p;
   if (!isNaN(b)) currentSession.bagWeights.brownPaper = b;
+  if (currentSession.type !== 'Harvest') {
+    const bd = getBagDefaults();
+    if (!isNaN(z)) bd._ziplock = z; if (!isNaN(p)) bd._purple = p; if (!isNaN(b)) bd._brown = b;
+    SAMPLE_BAGS.forEach(function(bg){
+      const v = parseFloat(document.getElementById('edit-bag-'+bg.key).value);
+      currentSession.bagWeights[bg.key] = isNaN(v) ? null : v;
+      if (!isNaN(v)) bd[bg.key] = v;
+    });
+    setBagDefaults(bd);
+    recalcWeeklyNets();
+  }
   saveCurrentSession();
+  showToast('Bag weights saved \u2713');
   backToSessionMenu();
 }
 
@@ -617,7 +682,9 @@ function openGroup(group) {
 // --- DESTRUCTIVE PLOT ENTRY ---
 function openPlotEntry(key) {
   currentPlotKey=key; currentMode='destructive';
-  const data=currentSession.plots[key]||{};
+  const data=Object.assign({},currentSession.plots[key]||{});
+  // New plot: start on the bag color used last in this session
+  if(!data.bag_color&&!data.bag_weight&&currentSession.lastBagColor)data.bag_color=currentSession.lastBagColor;
   const isLys=LYSIMETER_SPANS.indexOf(parseInt(key))>=0;
   const label=key.replace(/([0-9]+)([EW])([AB])/,'Span $1$2 \u00b7 $3');
   document.getElementById('field-entry-title').textContent=label;
@@ -667,8 +734,13 @@ function openPlotEntry(key) {
     '<input type="number" inputmode="decimal" id="lab-cal-machine" value="'+(data.cal_machine||'')+'" placeholder="e.g. 91.50" oninput="autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>Leaf Area (cm\u00b2)</label>'+
     '<input type="number" inputmode="decimal" id="lab-leaf-area" value="'+(data.leaf_area||'')+'" oninput="calcLAI();autoSaveFieldEntry()"></div>'+
-    '<div class="field-group"><label>Bag Weight (g)</label>'+
-    '<input type="number" inputmode="decimal" id="lab-bag-weight" value="'+(data.bag_weight||'')+'" oninput="calcLAI();autoSaveFieldEntry()"></div>'+
+    '<div class="field-group"><label>Sample Bag</label>'+
+    '<div class="bag-picks">'+SAMPLE_BAGS.map(function(b){
+      return '<button type="button" class="bag-pick'+(data.bag_color===b.key?' active':'')+'" data-bag="'+b.key+'" onclick="pickBagColor(\''+b.key+'\')">'+
+        '<span class="bag-swatch" style="background:'+b.color+'"></span>'+b.name+'</button>';}).join('')+'</div>'+
+    '<input type="hidden" id="lab-bag-color" value="'+(data.bag_color||'')+'">'+
+    '<input type="hidden" id="lab-bag-weight" value="'+(plotBagWeight(data)==null?'':plotBagWeight(data))+'">'+
+    '<div class="bag-info" id="lab-bag-info">'+(data.bag_color?(bagName(data.bag_color)+' bag = '+(plotBagWeight(data)==null?'no weight set':plotBagWeight(data)+' g')):(data.bag_weight?'Typed bag weight: '+data.bag_weight+' g (pick a color to switch)':'Tap the bag color used for this plot'))+'</div></div>'+
     '<div class="field-group"><label>Leaf Bag Count</label>'+
     '<input type="number" inputmode="numeric" id="lab-leaf-bag-count" value="'+(data.leaf_bag_count||1)+'" min="1" max="10" oninput="autoSaveFieldEntry()"></div>'+
     '<div class="field-group"><label>Stem Bag Count</label>'+
@@ -745,7 +817,7 @@ function autoSaveFieldEntry() {
     avg_leaves:avgL?avgL.toFixed(1):null,
     notes:document.getElementById('f-notes')?document.getElementById('f-notes').value:'',
     field_saved:validH.length>0||c1!==null,
-    leaf_area:la,bag_weight:bagWt||null,leaf_bag_count:leafBagCount,stem_bag_count:stemBagCount,
+    leaf_area:la,bag_weight:bagWt||null,bag_color:document.getElementById('lab-bag-color')?(document.getElementById('lab-bag-color').value||null):null,leaf_bag_count:leafBagCount,stem_bag_count:stemBagCount,
     cal_actual:parseFloat(document.getElementById('lab-cal-actual')?document.getElementById('lab-cal-actual').value:'')||null,
     cal_machine:parseFloat(document.getElementById('lab-cal-machine')?document.getElementById('lab-cal-machine').value:'')||null,
     leaf_wet_raw:lwr,stem_wet_raw:swr,leaf_dry_raw:ldr,stem_dry_raw:sdr,
@@ -793,7 +865,7 @@ function saveFieldEntry() {
     avg_leaves:avgL?avgL.toFixed(1):null,
     notes:document.getElementById('f-notes')?document.getElementById('f-notes').value:'',
     field_saved:validH.length>0||c1!==null,
-    leaf_area:la,bag_weight:bagWt||null,leaf_bag_count:leafBagCount,stem_bag_count:stemBagCount,
+    leaf_area:la,bag_weight:bagWt||null,bag_color:document.getElementById('lab-bag-color')?(document.getElementById('lab-bag-color').value||null):null,leaf_bag_count:leafBagCount,stem_bag_count:stemBagCount,
     cal_actual:parseFloat(document.getElementById('lab-cal-actual')?document.getElementById('lab-cal-actual').value:'')||null,
     cal_machine:parseFloat(document.getElementById('lab-cal-machine')?document.getElementById('lab-cal-machine').value:'')||null,
     leaf_wet_raw:lwr,stem_wet_raw:swr,leaf_dry_raw:ldr,stem_dry_raw:sdr,
@@ -1073,7 +1145,7 @@ function exportSession(){
       'Leaf Wet Weight g','Stem Wet Weight g','Leaf Dry Weight g','Stem Dry Weight g',
       'LAI','Above Ground Dry Matter g/m2','GPS Lat','GPS Lng',
       'Cal Card Actual cm2','Cal Machine Reading cm2','Cal Factor','Corrected Leaf Area cm2','Corrected LAI',
-      'Bag Weight g','Leaf # Bags','Stem # Bags','Notes'];
+      'Bag Color','Bag Weight g','Leaf # Bags','Stem # Bags','Notes'];
     const summaryRows=[summaryHeader];
     SPANS.forEach(function(span){['A','B'].forEach(function(ab){
       const key=span+sc+ab,d=currentSession.plots[key]||{};
@@ -1091,7 +1163,7 @@ function exportSession(){
         (d.cal_actual&&d.cal_machine&&d.cal_machine>0)?(d.cal_actual/d.cal_machine).toFixed(4):'',
         (d.leaf_area&&d.cal_actual&&d.cal_machine&&d.cal_machine>0)?(d.leaf_area*(d.cal_actual/d.cal_machine)).toFixed(2):'',
         (d.leaf_area&&d.cal_actual&&d.cal_machine&&d.cal_machine>0)?((d.leaf_area*(d.cal_actual/d.cal_machine))/15239.96).toFixed(6):'',
-        d.bag_weight||'',d.bag_weight?(d.leaf_bag_count||1):'',d.bag_weight?(d.stem_bag_count||1):'',
+        bagName(d.bag_color),plotBagWeight(d)==null?'':plotBagWeight(d),plotBagWeight(d)==null?'':(d.leaf_bag_count||1),plotBagWeight(d)==null?'':(d.stem_bag_count||1),
         (d.notes||'')+(d.lab_notes?' | '+d.lab_notes:'')
       ]);
     });});
@@ -1101,9 +1173,9 @@ function exportSession(){
       summaryRows.push([date,doy,q+' '+r,currentSession.tech||'',
         d.avg_leaves?parseFloat(d.avg_leaves):'',1.524,'','','',
         d.avg_height?parseFloat(d.avg_height):'',hm,
-        '','','','','','','','','','','','','','','','','',d.notes||'']);
+        '','','','','','','','','','','','','','','','','','',d.notes||'']);
     });});
-    const plantHeader=['Date','DOY','Plot Name','Technician','H1 in','H2 in','H3 in','H4 in','H5 in','Avg Height in','L1','L2','L3','L4','L5','Avg Leaves'];
+    const plantHeader=['Date','DOY','Plot Name','Technician','H1 in','H2 in','H3 in','H4 in','H5 in','Avg Height in','L1','L2','L3','L4','L5','Avg Leaves','Bag Color','Bag Weight g','Leaf # Bags','Stem # Bags'];
     const plantRows=[plantHeader];
     SPANS.forEach(function(span){['A','B'].forEach(function(ab){
       const key=span+sc+ab,d=currentSession.plots[key]||{};
@@ -1111,7 +1183,8 @@ function exportSession(){
         d.h1||'',d.h2||'',d.h3||'',d.h4||'',d.h5||'',
         d.avg_height?parseFloat(d.avg_height):'',
         d.l1||'',d.l2||'',d.l3||'',d.l4||'',d.l5||'',
-        d.avg_leaves?parseFloat(d.avg_leaves):''
+        d.avg_leaves?parseFloat(d.avg_leaves):'',
+        bagName(d.bag_color),plotBagWeight(d)==null?'':plotBagWeight(d),plotBagWeight(d)==null?'':(d.leaf_bag_count||1),plotBagWeight(d)==null?'':(d.stem_bag_count||1)
       ]);
     });});
     QUADRANTS.forEach(function(q){ROWS.forEach(function(r){

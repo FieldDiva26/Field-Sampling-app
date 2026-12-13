@@ -144,3 +144,11 @@ html, body { height: 100%; overflow: hidden; font-family: -apple-system, 'SF Pro
 .setup-icons { display: flex; flex-wrap: wrap; gap: 6px; }
 .setup-icon { font-size: 24px; width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid var(--gray-5); background: var(--white); cursor: pointer; }
 .setup-icon.active { border-color: var(--green); background: var(--green-pale); }
+
+/* ---- SAMPLE BAG PICKER ---- */
+.bag-picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bag-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 1.5px solid var(--gray-5); border-radius: var(--radius-sm); background: var(--white); font-size: 14px; font-weight: 600; color: var(--gray-2); cursor: pointer; }
+.bag-pick.active { border-color: var(--green); background: var(--green-pale); color: var(--green); box-shadow: 0 0 0 2px var(--green) inset; }
+.bag-swatch { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #bbb; }
+.bag-info { font-size: 13px; color: var(--gray-3); margin-top: 4px; }
+.bag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

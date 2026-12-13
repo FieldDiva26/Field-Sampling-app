@@ -370,6 +370,7 @@ function cancelSetupEditor() {
 function initSetupNewSession() {
   const isSetup = !!(selectedCrop && selectedCrop.isSetup);
   ['ns-side-group', 'ns-type-group'].forEach(function(id) { const e = document.getElementById(id); if (e) e.style.display = isSetup ? 'none' : 'flex'; });
+  const wbw = document.getElementById('weekly-bag-weights'); if (wbw && isSetup) wbw.style.display = 'none';
   const box = document.getElementById('setup-bag-weights');
   if (!isSetup) { box.style.display = 'none'; box.innerHTML = ''; return; }
   document.getElementById('harvest-bag-weights').style.display = 'none';
