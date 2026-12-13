@@ -1072,7 +1072,8 @@ function exportSession(){
       'Row 1 Count','Row 2 Count','# Plants/m2','Plant Height in','Plant Height m','Leaf Area cm2',
       'Leaf Wet Weight g','Stem Wet Weight g','Leaf Dry Weight g','Stem Dry Weight g',
       'LAI','Above Ground Dry Matter g/m2','GPS Lat','GPS Lng',
-      'Cal Card Actual cm2','Cal Machine Reading cm2','Cal Factor','Corrected Leaf Area cm2','Corrected LAI','Notes'];
+      'Cal Card Actual cm2','Cal Machine Reading cm2','Cal Factor','Corrected Leaf Area cm2','Corrected LAI',
+      'Bag Weight g','Leaf # Bags','Stem # Bags','Notes'];
     const summaryRows=[summaryHeader];
     SPANS.forEach(function(span){['A','B'].forEach(function(ab){
       const key=span+sc+ab,d=currentSession.plots[key]||{};
@@ -1090,6 +1091,7 @@ function exportSession(){
         (d.cal_actual&&d.cal_machine&&d.cal_machine>0)?(d.cal_actual/d.cal_machine).toFixed(4):'',
         (d.leaf_area&&d.cal_actual&&d.cal_machine&&d.cal_machine>0)?(d.leaf_area*(d.cal_actual/d.cal_machine)).toFixed(2):'',
         (d.leaf_area&&d.cal_actual&&d.cal_machine&&d.cal_machine>0)?((d.leaf_area*(d.cal_actual/d.cal_machine))/15239.96).toFixed(6):'',
+        d.bag_weight||'',d.bag_weight?(d.leaf_bag_count||1):'',d.bag_weight?(d.stem_bag_count||1):'',
         (d.notes||'')+(d.lab_notes?' | '+d.lab_notes:'')
       ]);
     });});
@@ -1099,7 +1101,7 @@ function exportSession(){
       summaryRows.push([date,doy,q+' '+r,currentSession.tech||'',
         d.avg_leaves?parseFloat(d.avg_leaves):'',1.524,'','','',
         d.avg_height?parseFloat(d.avg_height):'',hm,
-        '','','','','','','','','','','',d.notes||'']);
+        '','','','','','','','','','','','','','','','','',d.notes||'']);
     });});
     const plantHeader=['Date','DOY','Plot Name','Technician','H1 in','H2 in','H3 in','H4 in','H5 in','Avg Height in','L1','L2','L3','L4','L5','Avg Leaves'];
     const plantRows=[plantHeader];
